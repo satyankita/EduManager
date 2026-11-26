@@ -1,0 +1,378 @@
+.former-students-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.former-intro {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 23px 26px;
+  border: 1px solid #e8e1ff;
+  border-radius: 16px;
+  background: linear-gradient(110deg, #f3efff, #fbfaff 68%, #eee9ff);
+}
+
+.former-intro-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 13px;
+  background: #eee9ff;
+  color: #6548d7;
+}
+
+.former-eyebrow {
+  color: #745bd2;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.former-intro h2 {
+  margin-top: 5px;
+  color: #302653;
+  font-size: 20px;
+}
+
+.former-intro p,
+.former-panel-heading p {
+  margin-top: 5px;
+  color: #888399;
+  font-size: 11px;
+}
+
+.former-total {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  margin-left: auto;
+}
+
+.former-total strong {
+  color: #4934a5;
+  font-size: 22px;
+}
+
+.former-total span {
+  margin-top: 2px;
+  color: #888399;
+  font-size: 10px;
+}
+
+.former-panel {
+  min-width: 0;
+  padding: 23px;
+  border: 1px solid #eeebf5;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 4px 18px #30205b07;
+}
+
+.former-panel-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.former-panel-heading h2 {
+  color: #302d43;
+  font-size: 16px;
+}
+
+.former-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.former-search,
+.former-status-filter select {
+  display: flex;
+  align-items: center;
+  min-height: 39px;
+  border: 1px solid #e8e5f0;
+  border-radius: 9px;
+  background: #fff;
+  color: #9994a9;
+}
+
+.former-search {
+  gap: 8px;
+  width: 230px;
+  padding: 0 11px;
+}
+
+.former-search:focus-within,
+.former-status-filter select:focus {
+  border-color: #9c8ae5;
+  outline: 0;
+  box-shadow: 0 0 0 3px #6548d71a;
+}
+
+.former-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #302d43;
+  font-size: 10px;
+}
+
+.former-search input::placeholder {
+  color: #aaa6b5;
+}
+
+.former-status-filter select {
+  min-width: 145px;
+  padding: 0 27px 0 10px;
+  color: #68637a;
+  font-size: 10px;
+}
+
+.former-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.former-table {
+  width: 100%;
+  min-width: 1170px;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.former-table thead {
+  background: #f8f7fc;
+}
+
+.former-table th {
+  padding: 13px 10px;
+  color: #9994a9;
+  font-size: 9px;
+  letter-spacing: 0.65px;
+}
+
+.former-table td {
+  padding: 13px 10px;
+  border-bottom: 1px solid #f0eef5;
+  color: #77738c;
+  font-size: 10px;
+}
+
+.former-table .former-student-name {
+  color: #302d43;
+  font-weight: 700;
+}
+
+.former-table .status-badge {
+  padding: 5px 8px;
+  font-size: 9px;
+}
+
+.former-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.former-icon-button {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #eeebf5;
+  border-radius: 8px;
+  background: #fff;
+  color: #756d8a;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.former-icon-button:hover {
+  border-color: #ded5ff;
+  background: #f6f3ff;
+  color: #6548d7;
+}
+
+.former-restore-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid #dceee4;
+  border-radius: 8px;
+  background: #f5fbf7;
+  color: #25845a;
+  font-size: 9px;
+  font-weight: 700;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.former-restore-button:hover {
+  border-color: #b7dfc7;
+  background: #e8f7ef;
+}
+
+.former-empty-state {
+  display: flex;
+  min-height: 240px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #aaa5b7;
+  text-align: center;
+}
+
+.former-empty-state h3 {
+  margin-top: 12px;
+  color: #302d43;
+  font-size: 14px;
+}
+
+.former-empty-state p {
+  margin-top: 6px;
+  color: #9994a9;
+  font-size: 11px;
+}
+
+.former-table-footer {
+  padding-top: 16px;
+  color: #9994a9;
+  font-size: 10px;
+}
+
+.former-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 18px;
+  background: #17132d88;
+}
+
+.former-details-modal {
+  width: min(100%, 680px);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 25px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 18px 55px #17132d30;
+  animation: appear 0.2s ease;
+}
+
+.former-details-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.former-details-heading h2 {
+  margin: 6px 0 10px;
+  color: #302d43;
+  font-size: 20px;
+}
+
+.former-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+
+.former-detail-item {
+  min-width: 0;
+  padding: 12px 0;
+  border-top: 1px solid #f0eef5;
+}
+
+.former-detail-item dt {
+  color: #9994a9;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+
+.former-detail-item dd {
+  overflow-wrap: anywhere;
+  margin-top: 5px;
+  color: #403b54;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 850px) {
+  .former-panel-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .former-controls {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 600px) {
+  .former-students-page {
+    gap: 15px;
+  }
+
+  .former-intro {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 18px;
+  }
+
+  .former-intro-icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .former-intro h2 {
+    font-size: 17px;
+  }
+
+  .former-intro p {
+    max-width: 230px;
+    line-height: 1.5;
+  }
+
+  .former-total {
+    align-items: flex-end;
+  }
+
+  .former-panel {
+    padding: 17px 13px;
+  }
+
+  .former-controls {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .former-search,
+  .former-status-filter select {
+    width: 100%;
+  }
+
+  .former-details-modal {
+    padding: 21px 17px;
+  }
+
+  .former-details-grid {
+    grid-template-columns: 1fr;
+  }
+}
