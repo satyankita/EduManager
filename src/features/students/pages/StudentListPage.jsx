@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { UserPlus, Users, GraduationCap, BookOpen } from "lucide-react";
+import { UserPlus, Users, GraduationCap, BookOpen, Download, Upload } from "lucide-react";
 import StatsCard from "../../../components/dashboard/StatsCard.jsx";
 import StudentFilters from "../components/StudentFilters.jsx";
 import StudentTable from "../components/StudentTable.jsx";
@@ -12,6 +12,12 @@ import {
   getStudentDepartment,
   getStudentStatus,
 } from "../utils/studentFields.js";
+import {
+  createStudentsCsv,
+  getStudentsCsvFilename,
+} from "../utils/studentCsv.js";
+import { importStudentsFromCsv } from "../utils/studentCsvImport.js";
+import "./StudentListPage.css";
 
 function StudentListPage({
   students,
@@ -21,12 +27,18 @@ function StudentListPage({
   search,
   onWithdraw,
   onSave,
+  onImportStudents,
+  onSaveDepartment,
+  onSaveCourse,
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const importInputRef = useRef(null);
   const [showForm, setShowForm] = useState(() =>
     Boolean(location.state?.openRegistration)
   );
+  const [isImporting, setIsImporting] = useState(false);
+  const [importSummary, setImportSummary] = useState(null);
   const [editingStudent, setEditingStudent] = useState(null);
   const [filters, setFilters] = useState({
     department: "all",
@@ -86,6 +98,61 @@ function StudentListPage({
     setEditingStudent(null);
   };
 
+  const handleExportCsv = () => {
+    const csv = createStudentsCsv(students, departments, courses, batches);
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const downloadUrl = URL.createObjectURL(blob);
+    const downloadLink = document.createElement("a");
+    downloadLink.href = downloadUrl;
+    downloadLink.download = getStudentsCsvFilename();
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    downloadLink.remove();
+    window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+  };
+
+  const handleImportCsv = async (event) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+    setImportSummary(null);
+
+    try {
+      const csvText = await file.text();
+      const result = importStudentsFromCsv(
+        csvText,
+        students,
+        departments,
+        courses,
+        batches
+      );
+      if (result.records.length) onImportStudents(result.records);
+      setImportSummary({
+        fileName: file.name,
+        imported: result.records.length,
+        skipped: result.skipped,
+        errors: result.errors,
+      });
+    } catch (importError) {
+      setImportSummary({
+        fileName: file.name,
+        imported: 0,
+        skipped: 0,
+        errors: [{
+          row: null,
+          reason: importError instanceof Error
+            ? `Unable to read this file: ${importError.message}`
+            : "Unable to read this file.",
+        }],
+      });
+    } finally {
+      input.value = "";
+      setIsImporting(false);
+    }
+  };
+
   return (
     <>
       <section className="stats-grid">
@@ -115,10 +182,78 @@ function StudentListPage({
             <h2>All Students</h2>
             <p>Browse and manage student records across all departments.</p>
           </div>
-          <button className="primary-btn desktop-add" onClick={openAddForm}>
-            <UserPlus size={18} /> Add Student
-          </button>
+          <div className="student-header-actions">
+            <input
+              ref={importInputRef}
+              className="csv-import-input"
+              type="file"
+              accept=".csv,text/csv"
+              aria-label="Choose a student CSV file"
+              onChange={handleImportCsv}
+            />
+            <button
+              type="button"
+              className="export-csv-btn"
+              onClick={() => importInputRef.current?.click()}
+              disabled={isImporting}
+              aria-label="Import students from CSV"
+              title="Import students from CSV"
+            >
+              <Upload size={17} /> {isImporting ? "Importing..." : "Import CSV"}
+            </button>
+            <button
+              type="button"
+              className="export-csv-btn"
+              onClick={handleExportCsv}
+              aria-label="Export all students as CSV"
+              title="Export all students as CSV"
+            >
+              <Download size={17} /> Export CSV
+            </button>
+            <button className="primary-btn desktop-add" onClick={openAddForm}>
+              <UserPlus size={18} /> Add Student
+            </button>
+          </div>
         </div>
+
+        {importSummary && (
+          <section
+            className={`csv-import-summary${importSummary.errors.length ? " csv-import-summary-errors" : ""}`}
+            role={importSummary.errors.length ? "alert" : "status"}
+            aria-label="CSV import results"
+          >
+            <div className="csv-import-summary-heading">
+              <div>
+                <h3>Import results</h3>
+                <p>{importSummary.fileName}</p>
+              </div>
+              <button
+                type="button"
+                className="csv-import-dismiss"
+                onClick={() => setImportSummary(null)}
+                aria-label="Dismiss import results"
+              >
+                ×
+              </button>
+            </div>
+            <div className="csv-import-counts">
+              <span><strong>{importSummary.imported}</strong> imported</span>
+              <span><strong>{importSummary.skipped}</strong> skipped</span>
+            </div>
+            {importSummary.errors.length > 0 && (
+              <ul className="csv-import-errors">
+                {importSummary.errors.map((error, index) => (
+                  <li key={`${error.row ?? "file"}-${index}`}>
+                    {error.row
+                      ? <strong>Row {error.row}: </strong>
+                      : <strong>File: </strong>}
+                    {error.reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         <StudentFilters
           filters={filters}
@@ -149,6 +284,8 @@ function StudentListPage({
           departments={departments}
           courses={courses}
           batches={batches}
+          onSaveDepartment={onSaveDepartment}
+          onSaveCourse={onSaveCourse}
         />
       )}
     </>

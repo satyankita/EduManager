@@ -10,6 +10,7 @@ const pageTitles = {
   "/courses": "Courses",
   "/batches": "Academic Batches",
   "/archive": "Former Students",
+  "/backup": "Data Backup",
 };
 
 function AppShell({ children, search, onSearchChange, onLogout }) {

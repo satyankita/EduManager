@@ -8,6 +8,7 @@ import {
   BookOpen,
   CalendarDays,
   Archive,
+  Database,
   LogOut,
   X,
 } from "lucide-react";
@@ -20,6 +21,7 @@ function Sidebar({ open, onClose, onLogout }) {
     { to: "/courses", label: "Courses", icon: BookOpen },
     { to: "/batches", label: "Academic Batches", icon: CalendarDays },
     { to: "/archive", label: "Former Students", icon: Archive },
+    { to: "/backup", label: "Data Backup", icon: Database },
   ];
 
   return (

@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Archive,
   CalendarDays,
@@ -28,10 +29,21 @@ function getBatchStudentCount(batch, students) {
   }).length;
 }
 
-function BatchForm({ batch, batches, departments, courses, onClose, onSave }) {
+function BatchForm({
+  batch,
+  batches,
+  departments,
+  courses,
+  initialDepartmentId = "",
+  initialCourseId = "",
+  onClose,
+  onSave,
+}) {
   const [name, setName] = useState(batch?.name || "");
-  const [departmentId, setDepartmentId] = useState(batch?.departmentId || "");
-  const [courseId, setCourseId] = useState(batch?.courseId || "");
+  const [departmentId, setDepartmentId] = useState(
+    batch?.departmentId || initialDepartmentId
+  );
+  const [courseId, setCourseId] = useState(batch?.courseId || initialCourseId);
   const [admissionYear, setAdmissionYear] = useState(
     batch?.admissionYear ? String(batch.admissionYear) : ""
   );
@@ -257,12 +269,29 @@ function BatchesPage({
   onSaveBatch,
   onArchiveBatch,
 }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const batchCreationRequest = location.state?.openBatchCreation;
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [courseFilter, setCourseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [editingBatch, setEditingBatch] = useState(null);
-  const [isCreating, setIsCreating] = useState(false);
+  const [isCreating, setIsCreating] = useState(Boolean(batchCreationRequest));
+  const [batchDefaults, setBatchDefaults] = useState(() =>
+    batchCreationRequest
+      ? {
+          departmentId: String(location.state.departmentId || ""),
+          courseId: String(location.state.courseId || ""),
+        }
+      : null
+  );
+
+  useEffect(() => {
+    if (batchCreationRequest) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [batchCreationRequest, location.pathname, navigate]);
 
   const departmentMap = useMemo(
     () => new Map(departments.map((department) => [String(department.id), department])),
@@ -306,6 +335,7 @@ function BatchesPage({
   const closeForm = () => {
     setEditingBatch(null);
     setIsCreating(false);
+    setBatchDefaults(null);
   };
 
   const saveBatch = (batchData) => {
@@ -324,7 +354,10 @@ function BatchesPage({
         </div>
         <button
           className="primary-btn batch-create-button"
-          onClick={() => setIsCreating(true)}
+          onClick={() => {
+            setBatchDefaults(null);
+            setIsCreating(true);
+          }}
           disabled={!activeDepartments.length || !activeCourses.length}
           title={!activeDepartments.length ? "Create an active department first" : !activeCourses.length ? "Create an active course first" : ""}
         >
@@ -465,7 +498,13 @@ function BatchesPage({
                   : "Set up an active department and course before creating batches."}
             </p>
             {!batches.length && activeDepartments.length > 0 && activeCourses.length > 0 && (
-              <button className="primary-btn" onClick={() => setIsCreating(true)}>
+              <button
+                className="primary-btn"
+                onClick={() => {
+                  setBatchDefaults(null);
+                  setIsCreating(true);
+                }}
+              >
                 <Plus size={17} /> Create Batch
               </button>
             )}
@@ -479,6 +518,8 @@ function BatchesPage({
           batches={batches}
           departments={departments}
           courses={courses}
+          initialDepartmentId={batchDefaults?.departmentId}
+          initialCourseId={batchDefaults?.courseId}
           onClose={closeForm}
           onSave={saveBatch}
         />

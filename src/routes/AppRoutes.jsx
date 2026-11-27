@@ -8,6 +8,7 @@ import AdminLoginPage from "../features/auth/pages/AdminLoginPage.jsx";
 import DashboardPage from "../features/dashboard/pages/DashboardPage.jsx";
 import StudentListPage from "../features/students/pages/StudentListPage.jsx";
 import FormerStudentsPage from "../features/students/pages/FormerStudentsPage.jsx";
+import DataBackupPage from "../features/backup/pages/DataBackupPage.jsx";
 
 function RequireAdmin({ isAuthenticated }) {
   const location = useLocation();
@@ -23,11 +24,12 @@ function AppRoutes({
   courses,
   batches,
   onSave,
+  onImportStudents,
   onWithdraw,
   onRestoreStudent,
   onSaveDepartment,
-  onArchiveDepartment,
   onSaveCourse,
+  onArchiveDepartment,
   onArchiveCourse,
   onSaveBatch,
   onArchiveBatch,
@@ -69,6 +71,9 @@ function AppRoutes({
                 search={search}
                 onWithdraw={onWithdraw}
                 onSave={onSave}
+                onImportStudents={onImportStudents}
+                onSaveDepartment={onSaveDepartment}
+                onSaveCourse={onSaveCourse}
               />
             }
           />
@@ -89,6 +94,7 @@ function AppRoutes({
               <CoursesPage
                 courses={courses}
                 departments={departments}
+                batches={batches}
                 students={students}
                 onSaveCourse={onSaveCourse}
                 onArchiveCourse={onArchiveCourse}
@@ -120,6 +126,7 @@ function AppRoutes({
               />
             }
           />
+          <Route path="backup" element={<DataBackupPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to={isAuthenticated ? "/" : "/login"} replace />} />

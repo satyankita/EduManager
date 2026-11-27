@@ -1,8 +1,13 @@
 import React, { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
+  ArrowLeft,
   Archive,
+  Building2,
   BookOpen,
+  CalendarDays,
   Clock3,
+  GraduationCap,
   Pencil,
   Plus,
   Search,
@@ -11,21 +16,274 @@ import {
 } from "lucide-react";
 import "./CoursesPage.css";
 
-function getCourseStudentCount(course, students) {
+function getCourseStudentCount(course, students, batches) {
   const courseId = String(course.id);
-  const courseName = course.name.trim().toLocaleLowerCase();
-  const courseCode = course.code.trim().toLocaleLowerCase();
+  const courseName = String(course.name || "").trim().toLocaleLowerCase();
+  const courseCode = String(course.code || "").trim().toLocaleLowerCase();
 
   return students.filter((student) => {
+    if (student.courseId) return String(student.courseId) === courseId;
+    if (student.batchId) {
+      const batch = batches.find(
+        (item) => String(item.id) === String(student.batchId)
+      );
+      if (batch) return String(batch.courseId) === courseId;
+    }
+
     const studentCourse = String(student.course || student.courseName || "")
-      .trim()
-      .toLocaleLowerCase();
-    return (
-      String(student.courseId || "") === courseId ||
-      studentCourse === courseName ||
-      studentCourse === courseCode
-    );
+      .trim().toLocaleLowerCase();
+    return Boolean(studentCourse) &&
+      (studentCourse === courseName || studentCourse === courseCode);
   }).length;
+}
+
+function getDepartmentStudentCount(department, students, courses, batches) {
+  const departmentId = String(department.id);
+  const departmentName = String(department.name || "").trim().toLocaleLowerCase();
+  return students.filter((student) => {
+    if (student.departmentId) return String(student.departmentId) === departmentId;
+    let courseId = student.courseId;
+    if (!courseId && student.batchId) {
+      const batch = batches.find(
+        (item) => String(item.id) === String(student.batchId)
+      );
+      courseId = batch?.courseId;
+    }
+
+    if (courseId) {
+      const course = courses.find(
+        (item) => String(item.id) === String(courseId)
+      );
+      if (course) return String(course.departmentId) === departmentId;
+    }
+
+    const studentCourse = String(student.course || student.courseName || "")
+      .trim().toLocaleLowerCase();
+    const relatedCourse = studentCourse && courses.find((course) =>
+      [course.name, course.code].some(
+        (value) => String(value || "").trim().toLocaleLowerCase() === studentCourse
+      )
+    );
+    if (relatedCourse) return String(relatedCourse.departmentId) === departmentId;
+
+    return String(student.department || student.departmentName || "")
+      .trim().toLocaleLowerCase() === departmentName;
+  }).length;
+}
+
+function getCourseBatches(course, batches) {
+  return batches.filter((batch) => String(batch.courseId) === String(course.id));
+}
+
+function CourseDetails({
+  course,
+  department,
+  students,
+  batches,
+  onDepartmentClick,
+  onClose,
+}) {
+  const courseBatches = getCourseBatches(course, batches);
+  const status = course.status === "archived" ? "archived" : "active";
+
+  return (
+    <div className="modal-overlay course-details-overlay" role="presentation" onMouseDown={onClose}>
+      <section
+        className="course-details-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="course-details-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="course-details-heading">
+          <div className="course-details-heading-icon"><BookOpen size={22} /></div>
+          <div className="course-details-title">
+            <span className="course-eyebrow">COURSE OVERVIEW</span>
+            <h2 id="course-details-title">{course.name || "Course details"}</h2>
+            <span className={`course-status course-status-${status}`}>
+              {status === "active" ? "Active" : "Archived"}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="course-icon-button course-details-close"
+            onClick={onClose}
+            aria-label="Close course details"
+          >
+            <X size={19} />
+          </button>
+        </div>
+
+        <div className="course-details-content">
+          <div className="course-details-stats">
+            <div className="course-detail-stat">
+              <span>Enrolled students</span>
+              <strong><Users size={17} /> {getCourseStudentCount(course, students, batches)}</strong>
+            </div>
+            <div className="course-detail-stat">
+              <span>Academic batches</span>
+              <strong><CalendarDays size={17} /> {courseBatches.length}</strong>
+            </div>
+          </div>
+
+          <dl className="course-details-grid">
+            <div className="course-detail-item">
+              <dt>Course code</dt>
+              <dd>{course.code || "—"}</dd>
+            </div>
+            <div className="course-detail-item">
+              <dt>Course duration</dt>
+              <dd>{course.durationYears ? `${course.durationYears} years` : "—"}</dd>
+            </div>
+            <div className="course-detail-item course-detail-department">
+              <dt>Department</dt>
+              {department ? (
+                <dd>
+                  <button
+                    type="button"
+                    className="course-department-link"
+                    onClick={() => onDepartmentClick(department)}
+                  >
+                    <Building2 size={15} /> {department.name}
+                  </button>
+                </dd>
+              ) : (
+                <dd>Department unavailable</dd>
+              )}
+            </div>
+            <div className="course-detail-item course-detail-description">
+              <dt>Description</dt>
+              <dd>{course.description?.trim() || "No description provided."}</dd>
+            </div>
+          </dl>
+
+          <section className="course-detail-batches" aria-labelledby="course-detail-batches-title">
+            <div className="course-detail-section-heading">
+              <div>
+                <h3 id="course-detail-batches-title">Academic batches</h3>
+                <p>Batches linked to this course.</p>
+              </div>
+              <span>{courseBatches.length}</span>
+            </div>
+            {courseBatches.length ? (
+              <ul className="course-detail-batch-list">
+                {courseBatches.map((batch) => (
+                  <li key={batch.id}>
+                    <div className="course-detail-batch-icon"><CalendarDays size={17} /></div>
+                    <div className="course-detail-batch-name">
+                      <strong>{batch.name || "Unnamed batch"}</strong>
+                      <span>
+                        {batch.status === "archived" ? "Archived" : "Active"}
+                      </span>
+                    </div>
+                    <div className="course-detail-batch-years">
+                      <span>Admission <strong>{batch.admissionYear ?? "—"}</strong></span>
+                      <span>Graduation <strong>{batch.graduationYear ?? "—"}</strong></span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="course-detail-empty">No academic batches are linked to this course.</p>
+            )}
+          </section>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function DepartmentDetails({ department, courses, batches, students, onBack, onClose }) {
+  const departmentCourses = courses.filter(
+    (course) => String(course.departmentId) === String(department.id)
+  );
+  const status = department.status === "archived" ? "archived" : "active";
+
+  return (
+    <div className="modal-overlay course-details-overlay" role="presentation" onMouseDown={onClose}>
+      <section
+        className="course-details-modal department-details-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="department-details-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="course-details-heading">
+          <button
+            type="button"
+            className="course-icon-button department-details-back"
+            onClick={onBack}
+            aria-label="Back to course details"
+            title="Back to course details"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <div className="course-details-heading-icon"><Building2 size={22} /></div>
+          <div className="course-details-title">
+            <span className="course-eyebrow">DEPARTMENT OVERVIEW</span>
+            <h2 id="department-details-title">{department.name || "Department details"}</h2>
+            <span className={`course-status course-status-${status}`}>
+              {status === "active" ? "Active" : "Archived"}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="course-icon-button course-details-close"
+            onClick={onClose}
+            aria-label="Close department details"
+          >
+            <X size={19} />
+          </button>
+        </div>
+
+        <div className="course-details-content">
+          <div className="course-details-stats">
+            <div className="course-detail-stat">
+              <span>Total courses</span>
+              <strong><BookOpen size={17} /> {departmentCourses.length}</strong>
+            </div>
+            <div className="course-detail-stat">
+              <span>Total students</span>
+              <strong>
+                <GraduationCap size={17} />
+                {getDepartmentStudentCount(department, students, courses, batches)}
+              </strong>
+            </div>
+          </div>
+          <dl className="course-details-grid">
+            <div className="course-detail-item course-detail-description">
+              <dt>Description</dt>
+              <dd>{department.description?.trim() || "No description provided."}</dd>
+            </div>
+          </dl>
+          <section className="course-detail-batches" aria-labelledby="department-detail-courses-title">
+            <div className="course-detail-section-heading">
+              <div>
+                <h3 id="department-detail-courses-title">Courses in this department</h3>
+                <p>Courses linked to this department.</p>
+              </div>
+              <span>{departmentCourses.length}</span>
+            </div>
+            {departmentCourses.length ? (
+              <ul className="department-detail-course-list">
+                {departmentCourses.map((course) => (
+                  <li key={course.id}>
+                    <BookOpen size={17} />
+                    <span><strong>{course.name}</strong><small>{course.code}</small></span>
+                    <span className={`course-status course-status-${course.status === "archived" ? "archived" : "active"}`}>
+                      {course.status === "archived" ? "Archived" : "Active"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="course-detail-empty">No courses are linked to this department.</p>
+            )}
+          </section>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 function CourseForm({ course, courses, departments, onClose, onSave }) {
@@ -202,6 +460,7 @@ function CourseForm({ course, courses, departments, onClose, onSave }) {
 function CoursesPage({
   courses,
   departments,
+  batches,
   students,
   onSaveCourse,
   onArchiveCourse,
@@ -210,10 +469,12 @@ function CoursesPage({
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [editingCourse, setEditingCourse] = useState(null);
+  const [selectedCourse, setSelectedCourse] = useState(null);
+  const [selectedDepartment, setSelectedDepartment] = useState(null);
   const [isCreating, setIsCreating] = useState(false);
 
   const departmentMap = useMemo(
-    () => new Map(departments.map((department) => [department.id, department])),
+    () => new Map(departments.map((department) => [String(department.id), department])),
     [departments]
   );
   const activeDepartments = departments.filter(
@@ -222,12 +483,12 @@ function CoursesPage({
   const filteredCourses = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return courses.filter((course) => {
-      const department = departmentMap.get(course.departmentId);
+      const department = departmentMap.get(String(course.departmentId));
       const matchesSearch = !query ||
         [course.name, course.code, course.description, department?.name]
           .some((value) => value?.toLocaleLowerCase().includes(query));
       const matchesDepartment =
-        departmentFilter === "all" || course.departmentId === departmentFilter;
+        departmentFilter === "all" || String(course.departmentId) === departmentFilter;
       const matchesStatus =
         statusFilter === "all" || (course.status || "active") === statusFilter;
       return matchesSearch && matchesDepartment && matchesStatus;
@@ -242,6 +503,24 @@ function CoursesPage({
   const saveCourse = (courseData) => {
     onSaveCourse(courseData);
     closeForm();
+  };
+
+  const openCourseDetails = (course) => {
+    setSelectedDepartment(null);
+    setSelectedCourse(course);
+  };
+
+  const closeDetails = () => {
+    setSelectedDepartment(null);
+    setSelectedCourse(null);
+  };
+
+  const handleCourseCardKeyDown = (event, course) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openCourseDetails(course);
+    }
   };
 
   return (
@@ -320,9 +599,17 @@ function CoursesPage({
           <div className="course-grid">
             {filteredCourses.map((course) => {
               const status = course.status === "archived" ? "archived" : "active";
-              const department = departmentMap.get(course.departmentId);
+              const department = departmentMap.get(String(course.departmentId));
               return (
-                <article className="course-card" key={course.id}>
+                <article
+                  className="course-card"
+                  key={course.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`View details for ${course.name}`}
+                  onClick={() => openCourseDetails(course)}
+                  onKeyDown={(event) => handleCourseCardKeyDown(event, course)}
+                >
                   <div className="course-card-top">
                     <div className="course-card-icon"><BookOpen size={20} /></div>
                     <span className={`course-status course-status-${status}`}>
@@ -341,7 +628,9 @@ function CoursesPage({
                   </p>
                   <div className="course-card-meta">
                     <span><Clock3 size={14} /> {course.durationYears} years</span>
-                    <span><Users size={14} /> {getCourseStudentCount(course, students)} students</span>
+                    <span>
+                      <Users size={14} /> {getCourseStudentCount(course, students, batches)} students
+                    </span>
                   </div>
                   <div className="course-card-footer">
                     <span className={`course-status-text course-status-text-${status}`}>
@@ -351,7 +640,10 @@ function CoursesPage({
                       <button
                         type="button"
                         className="course-icon-button"
-                        onClick={() => setEditingCourse(course)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setEditingCourse(course);
+                        }}
                         aria-label={`Edit ${course.name}`}
                         title="Edit course"
                       >
@@ -361,7 +653,10 @@ function CoursesPage({
                         <button
                           type="button"
                           className="course-icon-button archive-course-button"
-                          onClick={() => onArchiveCourse(course.id)}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onArchiveCourse(course.id);
+                          }}
                           aria-label={`Archive ${course.name}`}
                           title="Archive course"
                         >
@@ -402,6 +697,34 @@ function CoursesPage({
           onClose={closeForm}
           onSave={saveCourse}
         />
+      )}
+      {selectedCourse && !selectedDepartment && (
+        createPortal(
+          <CourseDetails
+            course={courses.find((course) => String(course.id) === String(selectedCourse.id)) || selectedCourse}
+            department={departmentMap.get(String(selectedCourse.departmentId))}
+            students={students}
+            batches={batches}
+            onDepartmentClick={setSelectedDepartment}
+            onClose={closeDetails}
+          />,
+          document.body
+        )
+      )}
+      {selectedDepartment && (
+        createPortal(
+          <DepartmentDetails
+            department={departments.find(
+              (department) => String(department.id) === String(selectedDepartment.id)
+            ) || selectedDepartment}
+            courses={courses}
+            batches={batches}
+            students={students}
+            onBack={() => setSelectedDepartment(null)}
+            onClose={closeDetails}
+          />,
+          document.body
+        )
       )}
     </div>
   );

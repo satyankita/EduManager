@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { getStudentBatch, getStudentCourse, getStudentDepartment } from "../utils/studentFields.js";
+
+const OTHER_DEPARTMENT = "__other_department__";
+const OTHER_COURSE = "__other_course__";
 
 function getInitialRelationshipId(student, idKey, nameKey, options, getName) {
   if (!student) return "";
@@ -22,7 +26,7 @@ function getInitialForm(student, departments, courses, batches) {
     student,
     "departmentId",
     "departmentName",
-    departments.filter((department) => department.status === "active"),
+    departments.filter((department) => department.status !== "archived"),
     getStudentDepartment
   );
   const courseId = getInitialRelationshipId(
@@ -31,7 +35,7 @@ function getInitialForm(student, departments, courses, batches) {
     "courseName",
     courses.filter(
       (course) =>
-        course.status === "active" &&
+        course.status !== "archived" &&
         String(course.departmentId) === departmentId
     ),
     getStudentCourse
@@ -42,7 +46,7 @@ function getInitialForm(student, departments, courses, batches) {
     "batchName",
     batches.filter(
       (batch) =>
-        batch.status === "active" &&
+        batch.status !== "archived" &&
         String(batch.departmentId) === departmentId &&
         String(batch.courseId) === courseId
     ),
@@ -56,14 +60,14 @@ function getInitialForm(student, departments, courses, batches) {
       (course) =>
         String(course.id) === courseId &&
         String(course.departmentId) === departmentId &&
-        course.status === "active"
+        course.status !== "archived"
     ) &&
     batches.some(
       (batch) =>
         String(batch.id) === resolvedBatchId &&
         String(batch.departmentId) === departmentId &&
         String(batch.courseId) === courseId &&
-        batch.status === "active"
+        batch.status !== "archived"
     )
   );
   const selectedDepartmentId = hasCompleteRelationship ? departmentId : "";
@@ -79,8 +83,8 @@ function getInitialForm(student, departments, courses, batches) {
     departmentId: selectedDepartmentId,
     courseId: selectedCourseId,
     batchId,
-    admissionYear: student?.admissionYear || selectedBatch?.admissionYear || "",
-    graduationYear: student?.graduationYear || selectedBatch?.graduationYear || "",
+    admissionYear: selectedBatch?.admissionYear ?? student?.admissionYear ?? "",
+    graduationYear: selectedBatch?.graduationYear ?? student?.graduationYear ?? "",
     address: student?.address || "",
     status: student?.status || "active",
   };
@@ -93,14 +97,22 @@ function StudentForm({
   departments,
   courses,
   batches,
+  onSaveDepartment,
+  onSaveCourse,
 }) {
-  const activeDepartments = departments.filter((department) => department.status === "active");
-  const activeCourses = courses.filter((course) => course.status === "active");
-  const activeBatches = batches.filter((batch) => batch.status === "active");
+  const activeDepartments = departments.filter((department) => department.status !== "archived");
+  const activeCourses = courses.filter((course) => course.status !== "archived");
+  const activeBatches = batches.filter((batch) => batch.status !== "archived");
 
   const [form, setForm] = useState(() =>
     getInitialForm(editingStudent, departments, courses, batches)
   );
+  const [isOtherDepartmentSelected, setIsOtherDepartmentSelected] = useState(false);
+  const [otherDepartmentName, setOtherDepartmentName] = useState("");
+  const [isOtherCourseSelected, setIsOtherCourseSelected] = useState(false);
+  const [otherCourseName, setOtherCourseName] = useState("");
+  const [otherCourseCode, setOtherCourseCode] = useState("");
+  const [otherCourseDuration, setOtherCourseDuration] = useState("");
   const [error, setError] = useState("");
 
   const selectedDepartment = departments.find(
@@ -137,9 +149,16 @@ function StudentForm({
     const { name, value } = event.target;
     setForm((currentForm) => {
       if (name === "departmentId") {
+        const isOther = value === OTHER_DEPARTMENT;
+        setIsOtherDepartmentSelected(isOther);
+        setOtherDepartmentName("");
+        setIsOtherCourseSelected(false);
+        setOtherCourseName("");
+        setOtherCourseCode("");
+        setOtherCourseDuration("");
         return {
           ...currentForm,
-          departmentId: value,
+          departmentId: isOther ? "" : value,
           courseId: "",
           batchId: "",
           admissionYear: "",
@@ -148,9 +167,14 @@ function StudentForm({
       }
 
       if (name === "courseId") {
+        const isOther = value === OTHER_COURSE;
+        setIsOtherCourseSelected(isOther);
+        setOtherCourseName("");
+        setOtherCourseCode("");
+        setOtherCourseDuration("");
         return {
           ...currentForm,
-          courseId: value,
+          courseId: isOther ? "" : value,
           batchId: "",
           admissionYear: "",
           graduationYear: "",
@@ -162,14 +186,79 @@ function StudentForm({
         return {
           ...currentForm,
           batchId: value,
-          admissionYear: batch?.admissionYear || "",
-          graduationYear: batch?.graduationYear || "",
+          admissionYear: batch?.admissionYear ?? "",
+          graduationYear: batch?.graduationYear ?? "",
         };
       }
 
       return { ...currentForm, [name]: value };
     });
     setError("");
+  };
+
+  const addOtherDepartmentToCatalog = () => {
+    const name = otherDepartmentName.trim();
+    if (!name) {
+      setError("Enter a department name before adding it to the catalog.");
+      return;
+    }
+
+    const duplicate = departments.some(
+      (department) =>
+        department.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase()
+    );
+    if (duplicate) {
+      setError("A department with this name already exists. Select it from the list.");
+      return;
+    }
+
+    onSaveDepartment({ name, description: "" });
+    setIsOtherDepartmentSelected(false);
+    setOtherDepartmentName("");
+    setError(`Added "${name}" to Departments. Select it to continue.`);
+  };
+
+  const addOtherCourseToCatalog = () => {
+    const name = otherCourseName.trim();
+    const code = otherCourseCode.trim().toLocaleUpperCase();
+    const durationYears = Number(otherCourseDuration);
+    if (!name || !code || !otherCourseDuration) {
+      setError("Enter a course name, course code and duration before adding it to the catalog.");
+      return;
+    }
+
+    if (!Number.isFinite(durationYears) || durationYears <= 0) {
+      setError("Course duration must be a number greater than zero.");
+      return;
+    }
+
+    const duplicateCode = courses.some(
+      (course) => course.code?.trim().toLocaleUpperCase() === code
+    );
+    if (duplicateCode) {
+      setError("A course with this code already exists. Use a unique course code.");
+      return;
+    }
+
+    if (!selectedDepartment || !activeDepartments.some(
+      (department) => String(department.id) === form.departmentId
+    )) {
+      setError("Select an active department before adding this course.");
+      return;
+    }
+
+    onSaveCourse({
+      name,
+      code,
+      departmentId: selectedDepartment.id,
+      description: "",
+      durationYears,
+    });
+    setIsOtherCourseSelected(false);
+    setOtherCourseName("");
+    setOtherCourseCode("");
+    setOtherCourseDuration("");
+    setError(`Added "${name}" to Courses. Select it, then create a matching active batch.`);
   };
 
   const handleSubmit = (event) => {
@@ -193,6 +282,24 @@ function StudentForm({
 
     if (!/^\d{10}$/.test(form.phone)) {
       setError("Phone number must contain exactly 10 digits.");
+      return;
+    }
+
+    if (isOtherDepartmentSelected) {
+      setError(
+        otherDepartmentName.trim()
+          ? "Add this department to the catalog, then select it before registering the student."
+          : "Enter a department name or select a department from the catalog."
+      );
+      return;
+    }
+
+    if (isOtherCourseSelected) {
+      setError(
+        otherCourseName.trim()
+          ? "Add this course to the catalog, then select it and create a matching active batch."
+          : "Enter a course name or select a course from the catalog."
+      );
       return;
     }
 
@@ -277,6 +384,13 @@ function StudentForm({
 
         <form className="student-form" onSubmit={handleSubmit}>
           <div className="student-form-grid">
+            <div className="student-form-section-title">
+              <span>01</span>
+              <div>
+                <h3>Personal information</h3>
+                <p>Basic details used to identify and contact the student.</p>
+              </div>
+            </div>
             <div className="student-form-field">
               <label htmlFor="student-name">Student Name</label>
               <input
@@ -331,12 +445,19 @@ function StudentForm({
               </select>
             </div>
 
+            <div className="student-form-section-title">
+              <span>02</span>
+              <div>
+                <h3>Academic information</h3>
+                <p>Choose the student’s department, course and academic batch.</p>
+              </div>
+            </div>
             <div className="student-form-field">
               <label htmlFor="student-department">Department</label>
               <select
                 id="student-department"
                 name="departmentId"
-                value={form.departmentId}
+                value={isOtherDepartmentSelected ? OTHER_DEPARTMENT : form.departmentId}
                 onChange={handleChange}
                 required={!editingStudent}
               >
@@ -347,9 +468,31 @@ function StudentForm({
                 {selectedDepartment?.status === "archived" && (
                   <option value={selectedDepartment.id}>{selectedDepartment.name} (Archived)</option>
                 )}
+                <option value={OTHER_DEPARTMENT}>Other — add a department</option>
               </select>
-              {!activeDepartments.length && (
-                <small className="student-form-hint">Create an active department first.</small>
+              {isOtherDepartmentSelected && (
+                <div className="student-custom-entry">
+                  <input
+                    id="student-custom-department"
+                    value={otherDepartmentName}
+                    onChange={(event) => {
+                      setOtherDepartmentName(event.target.value);
+                      setError("");
+                    }}
+                    placeholder="Enter a department name"
+                    aria-label="Custom department name"
+                    maxLength={100}
+                    required
+                  />
+                  <button type="button" className="catalog-add-button" onClick={addOtherDepartmentToCatalog}>
+                    Add to Departments
+                  </button>
+                </div>
+              )}
+              {!activeDepartments.length && !isOtherDepartmentSelected && (
+                <small className="student-form-hint">
+                  No active departments are available. Add one using Other or create it in Departments.
+                </small>
               )}
             </div>
 
@@ -358,7 +501,7 @@ function StudentForm({
               <select
                 id="student-course"
                 name="courseId"
-                value={form.courseId}
+                value={isOtherCourseSelected ? OTHER_COURSE : form.courseId}
                 onChange={handleChange}
                 disabled={!form.departmentId}
                 required={!editingStudent}
@@ -376,9 +519,67 @@ function StudentForm({
                 {selectedCourse && !activeCourseAvailable && (
                   <option value={selectedCourse.id}>{selectedCourse.name} (Archived)</option>
                 )}
+                {form.departmentId && (
+                  <option value={OTHER_COURSE}>Other — add a course</option>
+                )}
               </select>
-              {form.departmentId && !availableCourses.length && (
-                <small className="student-form-hint">No active courses are available for this department.</small>
+              {!form.departmentId && (
+                <small className="student-form-hint">
+                  Select an active department first to see its courses.
+                </small>
+              )}
+              {form.departmentId && !availableCourses.length && !isOtherCourseSelected && (
+                <small className="student-form-hint">
+                  No active courses are linked to this department. Add one using Other or create it in Courses.
+                </small>
+              )}
+              {isOtherCourseSelected && (
+                <div className="student-custom-entry">
+                  <input
+                    id="student-custom-course"
+                    value={otherCourseName}
+                    onChange={(event) => {
+                      setOtherCourseName(event.target.value);
+                      setError("");
+                    }}
+                    placeholder="Enter a course name"
+                    aria-label="Custom course name"
+                    maxLength={100}
+                    required
+                  />
+                  <div className="student-custom-course-meta">
+                    <input
+                      value={otherCourseCode}
+                      onChange={(event) => {
+                        setOtherCourseCode(event.target.value);
+                        setError("");
+                      }}
+                      placeholder="Unique course code"
+                      aria-label="Custom course code"
+                      maxLength={30}
+                      required
+                    />
+                    <input
+                      type="number"
+                      min="0.5"
+                      step="0.5"
+                      value={otherCourseDuration}
+                      onChange={(event) => {
+                        setOtherCourseDuration(event.target.value);
+                        setError("");
+                      }}
+                      placeholder="Duration in years"
+                      aria-label="Custom course duration in years"
+                      required
+                    />
+                  </div>
+                  <button type="button" className="catalog-add-button" onClick={addOtherCourseToCatalog}>
+                    Add to Courses
+                  </button>
+                  <small className="student-form-hint">
+                    The new course will be linked to the selected department. Create a batch for it before registering the student.
+                  </small>
+                </div>
               )}
             </div>
 
@@ -407,7 +608,20 @@ function StudentForm({
                 )}
               </select>
               {form.courseId && !availableBatches.length && (
-                <small className="student-form-hint">No active batches are available for this course.</small>
+                <small className="student-form-hint">
+                  No active batches are available for this course.{" "}
+                  <Link
+                    className="student-form-hint-link"
+                    to="/batches"
+                    state={{
+                      openBatchCreation: true,
+                      departmentId: form.departmentId,
+                      courseId: form.courseId,
+                    }}
+                  >
+                    Create a batch for this course
+                  </Link>
+                </small>
               )}
             </div>
 
@@ -418,6 +632,7 @@ function StudentForm({
                 name="admissionYear"
                 value={form.admissionYear}
                 readOnly
+                className="student-year-field"
                 placeholder="Set by academic batch"
               />
             </div>
@@ -429,10 +644,18 @@ function StudentForm({
                 name="graduationYear"
                 value={form.graduationYear}
                 readOnly
+                className="student-year-field"
                 placeholder="Set by academic batch"
               />
             </div>
 
+            <div className="student-form-section-title">
+              <span>03</span>
+              <div>
+                <h3>Additional details</h3>
+                <p>Add an address and set the current student status.</p>
+              </div>
+            </div>
             <div className="student-form-field">
               <label htmlFor="student-address">Address</label>
               <textarea

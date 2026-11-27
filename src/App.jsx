@@ -7,7 +7,23 @@ import {
 } from "./features/auth/demoAuth.js";
 import { getStudentDepartment } from "./features/students/utils/studentFields.js";
 import { initialStudents } from "./features/students/data/initialStudents.js";
+import {
+  getDefaultCourses,
+  getDefaultDepartments,
+} from "./features/students/data/defaultCatalog.js";
 import "./App.css";
+
+function readCatalog(key) {
+  const saved = localStorage.getItem(key);
+  if (!saved) return [];
+
+  try {
+    const records = JSON.parse(saved);
+    return Array.isArray(records) ? records : [];
+  } catch {
+    return [];
+  }
+}
 
 function App() {
   const [students, setStudents] = useState(() => {
@@ -25,37 +41,21 @@ function App() {
     }
   });
   const [departments, setDepartments] = useState(() => {
-    const saved = localStorage.getItem("departments");
-    if (!saved) return [];
-
-    try {
-      const parsedDepartments = JSON.parse(saved);
-      return Array.isArray(parsedDepartments) ? parsedDepartments : [];
-    } catch {
-      return [];
-    }
+    const savedDepartments = readCatalog("departments");
+    return savedDepartments.length ? savedDepartments : getDefaultDepartments();
   });
   const [courses, setCourses] = useState(() => {
-    const saved = localStorage.getItem("courses");
-    if (!saved) return [];
+    const savedCourses = readCatalog("courses");
+    if (savedCourses.length) return savedCourses;
 
-    try {
-      const parsedCourses = JSON.parse(saved);
-      return Array.isArray(parsedCourses) ? parsedCourses : [];
-    } catch {
-      return [];
-    }
+    const savedDepartments = readCatalog("departments");
+    const availableDepartments = savedDepartments.length
+      ? savedDepartments
+      : getDefaultDepartments();
+    return getDefaultCourses(availableDepartments);
   });
   const [batches, setBatches] = useState(() => {
-    const saved = localStorage.getItem("batches");
-    if (!saved) return [];
-
-    try {
-      const parsedBatches = JSON.parse(saved);
-      return Array.isArray(parsedBatches) ? parsedBatches : [];
-    } catch {
-      return [];
-    }
+    return readCatalog("batches");
   });
   const [search, setSearch] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(
@@ -94,6 +94,15 @@ function App() {
       ...previousStudents,
       { id: Date.now(), ...studentData },
     ]);
+  };
+
+  const handleImportStudents = (studentRecords) => {
+    const recordsWithIds = studentRecords.map((student) => ({
+      id: globalThis.crypto?.randomUUID?.()
+        || `student-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+      ...student,
+    }));
+    setStudents((previousStudents) => [...previousStudents, ...recordsWithIds]);
   };
 
   const handleWithdraw = (id) => {
@@ -247,6 +256,7 @@ function App() {
       courses={courses}
       batches={batches}
       onSave={handleSave}
+      onImportStudents={handleImportStudents}
       onWithdraw={handleWithdraw}
       onRestoreStudent={handleRestoreStudent}
       onSaveDepartment={handleSaveDepartment}
